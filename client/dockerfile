@@ -1,0 +1,37 @@
+# =========================
+# Stage 1: Build Vite app
+# =========================
+FROM node:20-alpine AS builder
+
+# Tạo thư mục làm việc
+WORKDIR /app
+
+# Copy file dependency trước để tối ưu cache
+COPY package*.json ./
+
+# Nếu dùng pnpm / yarn thì sửa lại lệnh bên dưới
+RUN npm ci
+
+# Copy source code vào container
+COPY . .
+
+# Build Vite (mặc định output vào thư mục dist)
+RUN npm run build
+
+# =========================
+# Stage 2: Serve với Nginx
+# =========================
+FROM nginx:1.27-alpine AS runner
+
+# Xóa config default của Nginx (tránh conflict)
+RUN rm /etc/nginx/conf.d/default.conf
+
+# Copy file build từ stage builder sang thư mục static của Nginx
+COPY --from=builder /app/dist /usr/share/nginx/html
+
+# Thêm config Nginx cho SPA (Vite React)
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]
